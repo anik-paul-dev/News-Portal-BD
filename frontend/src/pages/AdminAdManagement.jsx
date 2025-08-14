@@ -261,7 +261,7 @@ const AdminAdManagement = () => {
               >
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
+                <option value="Pause">Inactive</option>
                 <option value="expired">Expired</option>
               </Form.Select>
             </Col>
@@ -310,7 +310,7 @@ const AdminAdManagement = () => {
                       <td>
                         <Badge bg={
                           ad.status === 'active' ? 'success' :
-                          ad.status === 'inactive' ? 'warning' :
+                          ad.status === 'paused' ? 'warning' :
                           ad.status === 'expired' ? 'danger' : 'secondary'
                         }>
                           {ad.status}
@@ -335,7 +335,7 @@ const AdminAdManagement = () => {
                             onClick={() => handleToggleStatus(ad._id)}
                             disabled={toggleAdStatusMutation.isLoading}
                           >
-                            {ad.status === 'active' ? 'Deactivate' : 'Activate'}
+                            {ad.status === 'active' ? 'Pause' : 'Activate'}
                           </Button>
                           <Button
                             variant="outline-danger"
@@ -603,7 +603,7 @@ const AdminAdManagement = () => {
                     onChange={(e) => setEditForm({...editForm, status: e.target.value})}
                   >
                     <option value="active">Active</option>
-                    <option value="inactive">Inactive</option>
+                    <option value="paused">Inactive</option>
                     <option value="expired">Expired</option>
                   </Form.Select>
                 </Form.Group>

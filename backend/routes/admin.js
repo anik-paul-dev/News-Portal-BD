@@ -514,7 +514,8 @@ router.put('/ads', [
   body('type').optional().isIn(['banner', 'sidebar', 'popup', 'video']),
   body('budget').optional().isFloat({ min: 0 }),
   body('startDate').optional().isISO8601(),
-  body('endDate').optional().isISO8601()
+  body('endDate').optional().isISO8601(),
+  body('status').optional().isIn(['pending', 'active', 'paused', 'expired', 'rejected'])
 ], async (req, res) => {
   try {
     const errors = validationResult(req);
@@ -558,7 +559,7 @@ router.put('/ads', [
     }
     if (startDate) ad.schedule.startDate = new Date(startDate);
     if (endDate) ad.schedule.endDate = new Date(endDate);
-    if (status) {
+    if (status !== undefined) {
       ad.status = status;
       // Update isActive based on status
       ad.isActive = status === 'active';
@@ -598,9 +599,9 @@ router.put('/ads/:id/toggle-status', [auth, authorize('admin')], async (req, res
       return res.status(404).json({ message: 'Advertisement not found' });
     }
     
-    // Toggle between active and inactive
+    // Toggle between active and paused (not inactive since it's not a valid status in the model)
     if (ad.status === 'active') {
-      ad.status = 'inactive';
+      ad.status = 'paused';
       ad.isActive = false;
     } else {
       ad.status = 'active';
