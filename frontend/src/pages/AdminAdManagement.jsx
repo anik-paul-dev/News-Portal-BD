@@ -67,7 +67,14 @@ const AdminAdManagement = () => {
         })
       },
       onError: (error) => {
-        toast.error('Failed to create advertisement')
+        if (error.response?.data?.errors) {
+          // Display validation errors
+          error.response.data.errors.forEach(err => {
+            toast.error(err.msg);
+          });
+        } else {
+          toast.error('Failed to create advertisement');
+        }
       }
     }
   )
@@ -80,7 +87,14 @@ const AdminAdManagement = () => {
         setShowEditModal(false)
       },
       onError: (error) => {
-        toast.error('Failed to update advertisement')
+        if (error.response?.data?.errors) {
+          // Display validation errors
+          error.response.data.errors.forEach(err => {
+            toast.error(err.msg);
+          });
+        } else {
+          toast.error('Failed to update advertisement');
+        }
       }
     }
   )
@@ -106,6 +120,7 @@ const AdminAdManagement = () => {
       },
       onError: (error) => {
         toast.error('Failed to update advertisement status')
+        console.error('Toggle status error:', error);
       }
     }
   )

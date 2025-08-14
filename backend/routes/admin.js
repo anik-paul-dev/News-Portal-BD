@@ -431,10 +431,10 @@ router.post('/ads', [
   authorize('admin'),
   body('title').trim().isLength({ min: 5, max: 200 }).withMessage('Title must be between 5 and 200 characters'),
   body('description').trim().isLength({ min: 10 }).withMessage('Description must be at least 10 characters'),
-  body('imageUrl').isURL().withMessage('Valid image URL is required'),
+  body('imageUrl').optional().isURL().withMessage('Valid image URL is required'),
   body('targetUrl').isURL().withMessage('Valid target URL is required'),
   body('type').isIn(['banner', 'sidebar', 'popup', 'video']).withMessage('Invalid ad type'),
-  body('budget').isFloat({ min: 0 }).withMessage('Budget must be a positive number'),
+  body('budget').optional().isFloat({ min: 0 }).withMessage('Budget must be a positive number'),
   body('startDate').optional().isISO8601(),
   body('endDate').optional().isISO8601()
 ], async (req, res) => {
@@ -469,7 +469,7 @@ router.post('/ads', [
       budget: {
         total: budget || 0,
         spent: 0,
-        daily: budget / 30 || 0 // Divide by 30 days as a default daily budget
+        daily: budget ? budget / 30 : 0 // Divide by 30 days as a default daily budget
       },
       schedule: {
         startDate: startDate || new Date(),
@@ -558,7 +558,11 @@ router.put('/ads', [
     }
     if (startDate) ad.schedule.startDate = new Date(startDate);
     if (endDate) ad.schedule.endDate = new Date(endDate);
-    if (status) ad.status = status;
+    if (status) {
+      ad.status = status;
+      // Update isActive based on status
+      ad.isActive = status === 'active';
+    }
     
     await ad.save();
     res.json({
@@ -593,8 +597,16 @@ router.put('/ads/:id/toggle-status', [auth, authorize('admin')], async (req, res
     if (!ad) {
       return res.status(404).json({ message: 'Advertisement not found' });
     }
-    ad.status = ad.status === 'active' ? 'inactive' : 'active';
-    ad.isActive = !ad.isActive;
+    
+    // Toggle between active and inactive
+    if (ad.status === 'active') {
+      ad.status = 'inactive';
+      ad.isActive = false;
+    } else {
+      ad.status = 'active';
+      ad.isActive = true;
+    }
+    
     await ad.save();
     res.json({
       message: `Advertisement ${ad.status} successfully`,

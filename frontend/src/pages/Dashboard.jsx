@@ -108,7 +108,7 @@ const Dashboard = () => {
   // Fetch ads by type
   const { data: bannerAds } = useQuery(
     'dashboard-banner-ads',
-    () => adAPI.getAds({ type: 'banner', limit: 1 }),
+    () => adAPI.getAds({ type: 'banner', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Dashboard banner ads:', data);
@@ -121,7 +121,7 @@ const Dashboard = () => {
 
   const { data: sidebarAds } = useQuery(
     'dashboard-sidebar-ads',
-    () => adAPI.getAds({ type: 'sidebar', limit: 2 }),
+    () => adAPI.getAds({ type: 'sidebar', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Dashboard sidebar ads:', data);
@@ -134,7 +134,7 @@ const Dashboard = () => {
 
   const { data: videoAds } = useQuery(
     'dashboard-video-ads',
-    () => adAPI.getAds({ type: 'video', limit: 1 }),
+    () => adAPI.getAds({ type: 'video', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Dashboard video ads:', data);
@@ -147,7 +147,7 @@ const Dashboard = () => {
 
   const { data: popupAds } = useQuery(
     'dashboard-popup-ads',
-    () => adAPI.getAds({ type: 'popup', limit: 1 }),
+    () => adAPI.getAds({ type: 'popup', status: 'active', limit: 1 }),
     {
       onSuccess: (data) => {
         console.log('Dashboard popup ads:', data);
@@ -282,17 +282,21 @@ const Dashboard = () => {
         </Col>
       </Row>
       
-      {/* Banner Ad */}
+      {/* Banner Ads */}
       {bannerAds?.data?.ads && bannerAds.data.ads.length > 0 && (
         <div className="mb-4">
-          {bannerAds.data.ads.map((ad) => (
-            <AdComponent 
-              key={ad._id}
-              ad={ad} 
-              onImpression={trackAdImpression}
-              onClick={trackAdClick}
-            />
-          ))}
+          <h2 className="mb-3">Sponsored Content</h2>
+          <Row>
+            {bannerAds.data.ads.map((ad) => (
+              <Col md={6} lg={4} key={ad._id}>
+                <AdComponent 
+                  ad={ad} 
+                  onImpression={trackAdImpression}
+                  onClick={trackAdClick}
+                />
+              </Col>
+            ))}
+          </Row>
         </div>
       )}
       
@@ -459,7 +463,7 @@ const Dashboard = () => {
           {videoAds?.data?.ads && videoAds.data.ads.length > 0 && (
             <Card className="mb-4">
               <Card.Body>
-                <Card.Title className="mb-3">Video Advertisement</Card.Title>
+                <Card.Title className="mb-3">Video Advertisements</Card.Title>
                 {videoAds.data.ads.map((ad) => (
                   <AdComponent 
                     key={ad._id}

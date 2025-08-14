@@ -104,7 +104,7 @@ const Home = () => {
   // Fetch ads by type
   const { data: bannerAds } = useQuery(
     'banner-ads',
-    () => adAPI.getAds({ type: 'banner', limit: 2 }),
+    () => adAPI.getAds({ type: 'banner', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Banner ads:', data);
@@ -117,7 +117,7 @@ const Home = () => {
 
   const { data: sidebarAds } = useQuery(
     'sidebar-ads',
-    () => adAPI.getAds({ type: 'sidebar', limit: 3 }),
+    () => adAPI.getAds({ type: 'sidebar', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Sidebar ads:', data);
@@ -130,7 +130,7 @@ const Home = () => {
 
   const { data: videoAds } = useQuery(
     'video-ads',
-    () => adAPI.getAds({ type: 'video', limit: 1 }),
+    () => adAPI.getAds({ type: 'video', status: 'active', limit: 10 }),
     {
       onSuccess: (data) => {
         console.log('Video ads:', data);
@@ -143,7 +143,7 @@ const Home = () => {
 
   const { data: popupAds } = useQuery(
     'popup-ads',
-    () => adAPI.getAds({ type: 'popup', limit: 1 }),
+    () => adAPI.getAds({ type: 'popup', status: 'active', limit: 1 }),
     {
       onSuccess: (data) => {
         console.log('Popup ads:', data);
@@ -381,10 +381,10 @@ const Home = () => {
         {/* Banner Ads Section */}
         {bannerAds?.data?.ads && bannerAds.data.ads.length > 0 && (
           <section className="banner-ads mb-4">
-            <h2 className="mb-3">Sponsored Content</h2>
+            <h2 className="mb-3">Sponsored Ads Content</h2>
             <Row>
               {bannerAds.data.ads.map((ad) => (
-                <Col md={6} key={ad._id}>
+                <Col md={6} lg={4} key={ad._id}>
                   <AdComponent 
                     ad={ad} 
                     onImpression={trackAdImpression}
@@ -441,15 +441,18 @@ const Home = () => {
         {/* Video Ads Section */}
         {videoAds?.data?.ads && videoAds.data.ads.length > 0 && (
           <section className="video-ads mb-4">
-            <h2 className="mb-3">Video Advertisement</h2>
-            {videoAds.data.ads.map((ad) => (
-              <AdComponent 
-                key={ad._id}
-                ad={ad} 
-                onImpression={trackAdImpression}
-                onClick={trackAdClick}
-              />
-            ))}
+            <h2 className="mb-3">Video Advertisements</h2>
+            <Row>
+              {videoAds.data.ads.map((ad) => (
+                <Col md={6} lg={4} key={ad._id}>
+                  <AdComponent 
+                    ad={ad} 
+                    onImpression={trackAdImpression}
+                    onClick={trackAdClick}
+                  />
+                </Col>
+              ))}
+            </Row>
           </section>
         )}
         

@@ -42,10 +42,11 @@ router.get('/', async (req, res) => {
       limit = 10, 
       category, 
       type, 
-      location 
+      location,
+      status = 'active'
     } = req.query;
     const query = { 
-      status: 'active', 
+      status: status, 
       isActive: true 
     };
     
