@@ -1,5 +1,5 @@
 // pages/AdminAdManagement.jsx
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from 'react-query'
 import { adminAPI } from '../utils/api'
 import { toast } from 'react-hot-toast'
@@ -38,15 +38,41 @@ const AdminAdManagement = () => {
   })
   
   const queryClient = useQueryClient()
-  const { data: adsData, isLoading, error } = useQuery(
+  
+  // Prepare API parameters to match backend expectations
+  const getApiParams = () => {
+    const params = {
+      page: currentPage
+    }
+    
+    if (searchTerm) {
+      params.search = searchTerm
+    }
+    
+    if (statusFilter !== 'all') {
+      params.status = statusFilter
+    }
+    
+    if (typeFilter !== 'all') {
+      params.type = typeFilter
+    }
+    
+    return params
+  }
+  
+  // Enable refetch on window focus for real-time updates
+  const { data: adsData, isLoading, isFetching, error } = useQuery(
     ['admin-ads', { searchTerm, statusFilter, typeFilter, currentPage }],
-    () => adminAPI.getAds({ searchTerm, statusFilter, typeFilter, page: currentPage }),
+    () => adminAPI.getAds(getApiParams()),
     {
       onError: (error) => {
         toast.error('Failed to load advertisements')
-      }
+      },
+      refetchOnWindowFocus: false, // Prevent unnecessary refetching
+      keepPreviousData: true // Keep previous data while fetching new data
     }
   )
+  
   const createAdMutation = useMutation(
     (adData) => adminAPI.createAd(adData),
     {
@@ -68,7 +94,6 @@ const AdminAdManagement = () => {
       },
       onError: (error) => {
         if (error.response?.data?.errors) {
-          // Display validation errors
           error.response.data.errors.forEach(err => {
             toast.error(err.msg);
           });
@@ -78,6 +103,7 @@ const AdminAdManagement = () => {
       }
     }
   )
+  
   const updateAdMutation = useMutation(
     (adData) => adminAPI.updateAd(adData),
     {
@@ -88,7 +114,6 @@ const AdminAdManagement = () => {
       },
       onError: (error) => {
         if (error.response?.data?.errors) {
-          // Display validation errors
           error.response.data.errors.forEach(err => {
             toast.error(err.msg);
           });
@@ -98,6 +123,7 @@ const AdminAdManagement = () => {
       }
     }
   )
+  
   const deleteAdMutation = useMutation(
     (adId) => adminAPI.deleteAd(adId),
     {
@@ -111,6 +137,7 @@ const AdminAdManagement = () => {
       }
     }
   )
+  
   const toggleAdStatusMutation = useMutation(
     (adId) => adminAPI.toggleAdStatus(adId),
     {
@@ -124,6 +151,7 @@ const AdminAdManagement = () => {
       }
     }
   )
+  
   const formatDate = (dateString) => {
     const date = new Date(dateString)
     return date.toLocaleDateString('en-US', {
@@ -132,6 +160,7 @@ const AdminAdManagement = () => {
       day: 'numeric'
     })
   }
+  
   const handleEdit = (ad) => {
     setSelectedAd(ad)
     setEditForm({
@@ -148,10 +177,12 @@ const AdminAdManagement = () => {
     })
     setShowEditModal(true)
   }
+  
   const handleDelete = (ad) => {
     setSelectedAd(ad)
     setShowDeleteModal(true)
   }
+  
   const handleUpdateAd = () => {
     const formattedFormData = {
       ...editForm,
@@ -160,6 +191,7 @@ const AdminAdManagement = () => {
     };
     updateAdMutation.mutate(formattedFormData)
   }
+  
   const handleCreateAd = () => {
     const formattedFormData = {
       ...createForm,
@@ -168,14 +200,23 @@ const AdminAdManagement = () => {
     };
     createAdMutation.mutate(formattedFormData)
   }
+  
   const confirmDelete = () => {
     deleteAdMutation.mutate(selectedAd._id)
   }
+  
   const handleToggleStatus = (adId) => {
     toggleAdStatusMutation.mutate(adId)
   }
+  
+  const handleSearchSubmit = (e) => {
+    e.preventDefault()
+    // Search is handled by the onChange event
+  }
+  
   const filteredAds = adsData?.data?.ads || []
   const totalPages = adsData?.data?.totalPages || 1
+  
   if (isLoading) {
     return (
       <div className="loading-container">
@@ -185,6 +226,7 @@ const AdminAdManagement = () => {
       </div>
     )
   }
+  
   if (error) {
     return (
       <Container className="mt-5">
@@ -195,6 +237,7 @@ const AdminAdManagement = () => {
       </Container>
     )
   }
+  
   return (
     <Container fluid>
       <div className="d-flex justify-content-between align-items-center mb-4">
@@ -203,6 +246,7 @@ const AdminAdManagement = () => {
           Create New Ad
         </Button>
       </div>
+      
       {/* Statistics Cards */}
       <Row className="mb-4">
         <Col md={3}>
@@ -238,37 +282,49 @@ const AdminAdManagement = () => {
           </Card>
         </Col>
       </Row>
+      
       {/* Filters */}
       <Card className="mb-4">
         <Card.Body>
           <Row>
             <Col md={4}>
-              <InputGroup>
-                <Form.Control
-                  placeholder="Search advertisements..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-                <Button variant="outline-secondary">
-                  Search
-                </Button>
-              </InputGroup>
+              <Form onSubmit={handleSearchSubmit}>
+                <InputGroup>
+                  <Form.Control
+                    placeholder="Search advertisements..."
+                    value={searchTerm}
+                    onChange={(e) => {
+                      setSearchTerm(e.target.value)
+                      setCurrentPage(1)
+                    }}
+                  />
+                  <Button variant="outline-secondary" type="submit">
+                    Search
+                  </Button>
+                </InputGroup>
+              </Form>
             </Col>
             <Col md={4}>
               <Form.Select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value)
+                  setCurrentPage(1)
+                }}
               >
                 <option value="all">All Status</option>
                 <option value="active">Active</option>
-                <option value="Pause">Inactive</option>
+                <option value="paused">Paused</option>
                 <option value="expired">Expired</option>
               </Form.Select>
             </Col>
             <Col md={4}>
               <Form.Select
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value)}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value)
+                  setCurrentPage(1)
+                }}
               >
                 <option value="all">All Types</option>
                 <option value="banner">Banner</option>
@@ -280,6 +336,7 @@ const AdminAdManagement = () => {
           </Row>
         </Card.Body>
       </Card>
+      
       {/* Ads Table */}
       <Card>
         <Card.Body>
@@ -351,22 +408,33 @@ const AdminAdManagement = () => {
                   ))}
                 </tbody>
               </Table>
+              
               {/* Pagination */}
               {totalPages > 1 && (
                 <div className="d-flex justify-content-center mt-3">
                   <Button
                     variant="outline-primary"
-                    disabled={currentPage === 1}
+                    disabled={currentPage === 1 || isFetching}
                     onClick={() => setCurrentPage(currentPage - 1)}
                   >
                     Previous
                   </Button>
                   <span className="mx-3 align-self-center">
                     Page {currentPage} of {totalPages}
+                    {isFetching && (
+                      <Spinner 
+                        as="span" 
+                        animation="border" 
+                        size="sm" 
+                        role="status" 
+                        aria-hidden="true"
+                        className="ms-2"
+                      />
+                    )}
                   </span>
                   <Button
                     variant="outline-primary"
-                    disabled={currentPage === totalPages}
+                    disabled={currentPage === totalPages || isFetching}
                     onClick={() => setCurrentPage(currentPage + 1)}
                   >
                     Next
@@ -376,14 +444,19 @@ const AdminAdManagement = () => {
             </>
           ) : (
             <div className="text-center py-4">
-              <p className="text-muted">No advertisements found.</p>
-              <Button variant="primary" onClick={() => setShowCreateModal(true)}>
-                Create Your First Ad
-              </Button>
+              <p className="text-muted">
+                {isFetching ? 'Searching...' : 'No advertisements found.'}
+              </p>
+              {!isFetching && (
+                <Button variant="primary" onClick={() => setShowCreateModal(true)}>
+                  Create Your First Ad
+                </Button>
+              )}
             </div>
           )}
         </Card.Body>
       </Card>
+      
       {/* Create Ad Modal */}
       <Modal show={showCreateModal} onHide={() => setShowCreateModal(false)} size="lg">
         <Modal.Header closeButton>
@@ -497,6 +570,7 @@ const AdminAdManagement = () => {
           </Button>
         </Modal.Footer>
       </Modal>
+      
       {/* Edit Ad Modal */}
       <Modal show={showEditModal} onHide={() => setShowEditModal(false)} size="lg">
         <Modal.Header closeButton>
@@ -603,7 +677,7 @@ const AdminAdManagement = () => {
                     onChange={(e) => setEditForm({...editForm, status: e.target.value})}
                   >
                     <option value="active">Active</option>
-                    <option value="paused">Inactive</option>
+                    <option value="paused">Paused</option>
                     <option value="expired">Expired</option>
                   </Form.Select>
                 </Form.Group>
@@ -624,6 +698,7 @@ const AdminAdManagement = () => {
           </Button>
         </Modal.Footer>
       </Modal>
+      
       {/* Delete Ad Modal */}
       <Modal show={showDeleteModal} onHide={() => setShowDeleteModal(false)}>
         <Modal.Header closeButton>
@@ -648,4 +723,5 @@ const AdminAdManagement = () => {
     </Container>
   )
 }
+
 export default AdminAdManagement
