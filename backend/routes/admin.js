@@ -425,13 +425,13 @@ router.get('/ads', [auth, authorize('admin')], async (req, res) => {
   }
 });
 
-// Create advertisement
+
+// Update the create advertisement route to handle both image and video URLs properly
 router.post('/ads', [
   auth, 
   authorize('admin'),
   body('title').trim().isLength({ min: 5, max: 200 }).withMessage('Title must be between 5 and 200 characters'),
   body('description').trim().isLength({ min: 10 }).withMessage('Description must be at least 10 characters'),
-  body('imageUrl').optional().isURL().withMessage('Valid image URL is required'),
   body('targetUrl').isURL().withMessage('Valid target URL is required'),
   body('type').isIn(['banner', 'sidebar', 'popup', 'video']).withMessage('Invalid ad type'),
   body('budget').optional().isFloat({ min: 0 }).withMessage('Budget must be a positive number'),
@@ -443,16 +443,29 @@ router.post('/ads', [
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
-    const { title, description, imageUrl, targetUrl, type, budget, startDate, endDate } = req.body;
     
-    // Create images array from imageUrl
+    const { title, description, imageUrl, videoUrl, targetUrl, type, budget, startDate, endDate } = req.body;
+    
+    // Create images array from imageUrl (only for non-video ads)
     const images = [];
-    if (imageUrl) {
+    if (imageUrl && type !== 'video') {
       images.push({
         url: imageUrl,
         altText: title,
         dimensions: {
           width: 0, // Would be calculated in production
+          height: 0
+        }
+      });
+    }
+    
+    // For video ads, we can still use an image as a poster/thumbnail
+    if (imageUrl && type === 'video') {
+      images.push({
+        url: imageUrl,
+        altText: title,
+        dimensions: {
+          width: 0,
           height: 0
         }
       });
@@ -465,6 +478,7 @@ router.post('/ads', [
       type,
       category: 'general', // Default category
       images,
+      videoUrl: type === 'video' ? videoUrl : null,
       targetUrl,
       budget: {
         total: budget || 0,
@@ -502,14 +516,13 @@ router.post('/ads', [
   }
 });
 
-// Update advertisement
+// Update the update advertisement route to handle both image and video URLs properly
 router.put('/ads', [
   auth, 
   authorize('admin'),
   body('id').isMongoId().withMessage('Valid ad ID is required'),
   body('title').optional().trim().isLength({ min: 5, max: 200 }),
   body('description').optional().trim().isLength({ min: 10 }),
-  body('imageUrl').optional().isURL(),
   body('targetUrl').optional().isURL(),
   body('type').optional().isIn(['banner', 'sidebar', 'popup', 'video']),
   body('budget').optional().isFloat({ min: 0 }),
@@ -522,7 +535,8 @@ router.put('/ads', [
     if (!errors.isEmpty()) {
       return res.status(400).json({ errors: errors.array() });
     }
-    const { id, title, description, imageUrl, targetUrl, type, budget, startDate, endDate, status } = req.body;
+    
+    const { id, title, description, imageUrl, videoUrl, targetUrl, type, budget, startDate, endDate, status } = req.body;
     const ad = await Advertisement.findById(id);
     if (!ad) {
       return res.status(404).json({ message: 'Advertisement not found' });
@@ -531,6 +545,10 @@ router.put('/ads', [
     // Update fields
     if (title) ad.title = title;
     if (description) ad.description = description;
+    if (type) ad.type = type;
+    if (targetUrl) ad.targetUrl = targetUrl;
+    
+    // Handle image URL for all ad types (can be used as thumbnail for video ads)
     if (imageUrl) {
       // Update or add image
       if (ad.images.length > 0) {
@@ -547,8 +565,12 @@ router.put('/ads', [
         });
       }
     }
-    if (targetUrl) ad.targetUrl = targetUrl;
-    if (type) ad.type = type;
+    
+    // Handle video URL for video ads
+    if (videoUrl !== undefined && ad.type === 'video') {
+      ad.videoUrl = videoUrl;
+    }
+    
     if (budget !== undefined) {
       ad.budget.total = budget;
       // Update daily budget proportionally

@@ -29,6 +29,7 @@ const AdminAdManagement = () => {
     title: '',
     description: '',
     imageUrl: '',
+    videoUrl: '',
     targetUrl: '',
     type: 'banner',
     status: 'active',
@@ -84,6 +85,7 @@ const AdminAdManagement = () => {
           title: '',
           description: '',
           imageUrl: '',
+          videoUrl: '',
           targetUrl: '',
           type: 'banner',
           status: 'active',
@@ -168,6 +170,7 @@ const AdminAdManagement = () => {
       title: ad.title,
       description: ad.description,
       imageUrl: ad.images && ad.images.length > 0 ? ad.images[0].url : '',
+      videoUrl: ad.videoUrl || '',
       targetUrl: ad.targetUrl,
       type: ad.type,
       status: ad.status,
@@ -501,6 +504,8 @@ const AdminAdManagement = () => {
                 onChange={(e) => setCreateForm({...createForm, description: e.target.value})}
               />
             </Form.Group>
+            
+            {/* Show Image URL for all ad types */}
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
@@ -510,19 +515,62 @@ const AdminAdManagement = () => {
                     value={createForm.imageUrl}
                     onChange={(e) => setCreateForm({...createForm, imageUrl: e.target.value})}
                   />
+                  <Form.Text className="text-muted">
+                    {createForm.type === 'video' ? 'This will be used as a thumbnail for the video' : 'Required for banner, sidebar, and popup ads'}
+                  </Form.Text>
                 </Form.Group>
               </Col>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label>Target URL</Form.Label>
-                  <Form.Control
-                    type="url"
-                    value={createForm.targetUrl}
-                    onChange={(e) => setCreateForm({...createForm, targetUrl: e.target.value})}
-                  />
-                </Form.Group>
-              </Col>
+              
+              {/* Show Video URL only for video ads */}
+              {createForm.type === 'video' && (
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Video URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={createForm.videoUrl}
+                      onChange={(e) => setCreateForm({...createForm, videoUrl: e.target.value})}
+                    />
+                    <Form.Text className="text-muted">
+                      Required for video ads
+                    </Form.Text>
+                  </Form.Group>
+                </Col>
+              )}
+              
+              {/* Show Target URL field if video URL is not shown */}
+              {createForm.type !== 'video' && (
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Target URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={createForm.targetUrl}
+                      onChange={(e) => setCreateForm({...createForm, targetUrl: e.target.value})}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+              )}
             </Row>
+            
+            {/* Show Target URL for video ads in a separate row */}
+            {createForm.type === 'video' && (
+              <Row>
+                <Col md={12}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Target URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={createForm.targetUrl}
+                      onChange={(e) => setCreateForm({...createForm, targetUrl: e.target.value})}
+                      required
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            )}
+            
             <Row>
               <Col md={4}>
                 <Form.Group className="mb-3">
@@ -614,6 +662,8 @@ const AdminAdManagement = () => {
                 onChange={(e) => setEditForm({...editForm, description: e.target.value})}
               />
             </Form.Group>
+            
+            {/* Show Image URL for all ad types */}
             <Row>
               <Col md={6}>
                 <Form.Group className="mb-3">
@@ -623,19 +673,60 @@ const AdminAdManagement = () => {
                     value={editForm.imageUrl || ''}
                     onChange={(e) => setEditForm({...editForm, imageUrl: e.target.value})}
                   />
+                  <Form.Text className="text-muted">
+                    {editForm.type === 'video' ? 'This will be used as a thumbnail for the video' : 'Required for banner, sidebar, and popup ads'}
+                  </Form.Text>
                 </Form.Group>
               </Col>
-              <Col md={6}>
-                <Form.Group className="mb-3">
-                  <Form.Label>Target URL</Form.Label>
-                  <Form.Control
-                    type="url"
-                    value={editForm.targetUrl || ''}
-                    onChange={(e) => setEditForm({...editForm, targetUrl: e.target.value})}
-                  />
-                </Form.Group>
-              </Col>
+              
+              {/* Show Video URL only for video ads */}
+              {editForm.type === 'video' && (
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Video URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={editForm.videoUrl || ''}
+                      onChange={(e) => setEditForm({...editForm, videoUrl: e.target.value})}
+                    />
+                    <Form.Text className="text-muted">
+                      Required for video ads
+                    </Form.Text>
+                  </Form.Group>
+                </Col>
+              )}
+              
+              {/* Show Target URL field if video URL is not shown */}
+              {editForm.type !== 'video' && (
+                <Col md={6}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Target URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={editForm.targetUrl || ''}
+                      onChange={(e) => setEditForm({...editForm, targetUrl: e.target.value})}
+                    />
+                  </Form.Group>
+                </Col>
+              )}
             </Row>
+            
+            {/* Show Target URL for video ads in a separate row */}
+            {editForm.type === 'video' && (
+              <Row>
+                <Col md={12}>
+                  <Form.Group className="mb-3">
+                    <Form.Label>Target URL</Form.Label>
+                    <Form.Control
+                      type="url"
+                      value={editForm.targetUrl || ''}
+                      onChange={(e) => setEditForm({...editForm, targetUrl: e.target.value})}
+                    />
+                  </Form.Group>
+                </Col>
+              </Row>
+            )}
+            
             <Row>
               <Col md={4}>
                 <Form.Group className="mb-3">

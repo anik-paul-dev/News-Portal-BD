@@ -14,7 +14,8 @@ import { Link } from 'react-router-dom'
 
 const AdComponent = ({ ad, onImpression, onClick }) => {
   const impressionTracked = useRef(false);
-
+  const videoRef = useRef(null);
+  
   useEffect(() => {
     if (!impressionTracked.current && ad._id) {
       onImpression(ad._id);
@@ -25,6 +26,17 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
   const handleClick = () => {
     onClick(ad._id);
     window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleVideoClick = (e) => {
+    e.stopPropagation();
+    if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play();
+      } else {
+        videoRef.current.pause();
+      }
+    }
   };
 
   // Render based on ad type
@@ -57,15 +69,26 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
   } else if (ad.type === 'video') {
     return (
       <Card className="mb-3 ad-video" onClick={handleClick}>
+        <div className="video-container" onClick={handleVideoClick}>
+          {ad.videoUrl ? (
+            <video 
+              ref={videoRef}
+              src={ad.videoUrl}
+              controls
+              className="w-100"
+              style={{ maxHeight: '200px' }}
+              poster={ad.images && ad.images.length > 0 ? ad.images[0].url : undefined}
+            />
+          ) : (
+            <div className="video-placeholder bg-secondary d-flex align-items-center justify-content-center" style={{ height: '200px' }}>
+              <span className="text-white">No video available</span>
+            </div>
+          )}
+        </div>
         <Card.Body>
           <Card.Title>{ad.title}</Card.Title>
           <Card.Text>{ad.description}</Card.Text>
-          {ad.videoUrl && (
-            <div className="video-placeholder">
-              <p>Video Ad: {ad.title}</p>
-              <Button variant="primary">Play Video</Button>
-            </div>
-          )}
+          <Button variant="primary">Learn More</Button>
         </Card.Body>
       </Card>
     );
@@ -73,7 +96,6 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
     // Popup ads are handled separately
     return null;
   }
-
   return null;
 };
 
@@ -96,7 +118,7 @@ const Dashboard = () => {
       console.error('Failed to track ad impression:', error);
     }
   };
-
+  
   const trackAdClick = async (adId) => {
     try {
       await adAPI.trackClick(adId);
@@ -118,7 +140,7 @@ const Dashboard = () => {
       }
     }
   );
-
+  
   const { data: sidebarAds } = useQuery(
     'dashboard-sidebar-ads',
     () => adAPI.getAds({ type: 'sidebar', status: 'active', limit: 10 }),
@@ -131,7 +153,7 @@ const Dashboard = () => {
       }
     }
   );
-
+  
   const { data: videoAds } = useQuery(
     'dashboard-video-ads',
     () => adAPI.getAds({ type: 'video', status: 'active', limit: 10 }),
@@ -144,7 +166,7 @@ const Dashboard = () => {
       }
     }
   );
-
+  
   const { data: popupAds } = useQuery(
     'dashboard-popup-ads',
     () => adAPI.getAds({ type: 'popup', status: 'active', limit: 1 }),
@@ -157,20 +179,35 @@ const Dashboard = () => {
           // Track impression for popup
           trackAdImpression(ad._id);
           
-          // Simple popup implementation
-          const popup = window.open('', '_blank', 'width=500,height=500');
+          // Create centered popup
+          const width = 600;
+          const height = 500;
+          const left = (window.innerWidth - width) / 2;
+          const top = (window.innerHeight - height) / 2;
+          
+          const popup = window.open('', '_blank', `width=${width},height=${height},left=${left},top=${top}`);
           if (popup) {
             popup.document.write(`
               <html>
-                <head><title>Advertisement</title></head>
-                <body style="margin:0;padding:0;text-align:center;">
-                  <div>
-                    ${ad.images && ad.images.length > 0 ? 
-                      `<img src="${ad.images[0].url}" alt="${ad.title}" style="max-width:100%;max-height:400px;">` : 
+                <head>
+                  <title>Advertisement</title>
+                  <style>
+                    body { margin: 0; padding: 20px; font-family: Arial, sans-serif; text-align: center; }
+                    .popup-container { max-width: 100%; margin: 0 auto; }
+                    img { max-width: 100%; height: auto; max-height: 400px; }
+                    .close-btn { margin-top: 20px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+                  </style>
+                </head>
+                <body>
+                  <div class="popup-container">
+                    ${ad.videoUrl ? 
+                      `<video src="${ad.videoUrl}" controls style="max-width: 100%; max-height: 400px;"></video>` :
+                      ad.images && ad.images.length > 0 ? 
+                      `<img src="${ad.images[0].url}" alt="${ad.title}">` : 
                       `<h2>${ad.title}</h2>`
                     }
                     <p>${ad.description}</p>
-                    <button onclick="window.close()">Close</button>
+                    <button class="close-btn" onclick="window.close()">Close</button>
                   </div>
                 </body>
               </html>

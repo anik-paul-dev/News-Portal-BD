@@ -166,7 +166,8 @@ router.post('/:id/impression', async (req, res) => {
   }
 });
 
-// Create advertisement (User and Admin)
+
+// Update the create advertisement route to handle both image and video URLs properly
 router.post('/', [
   auth,
   authorize('user', 'admin'),
@@ -198,7 +199,8 @@ router.post('/', [
       schedule,
       targeting,
       restrictions,
-      notes 
+      notes,
+      videoUrl
     } = req.body;
     
     // Process uploaded images
@@ -211,6 +213,18 @@ router.post('/', [
       }
     })) : [];
     
+    // If no files uploaded but imageUrl is provided in the body (for admin created ads)
+    if (images.length === 0 && req.body.imageUrl) {
+      images.push({
+        url: req.body.imageUrl,
+        altText: title,
+        dimensions: {
+          width: 0,
+          height: 0
+        }
+      });
+    }
+    
     const ad = new Advertisement({
       title,
       description,
@@ -218,7 +232,7 @@ router.post('/', [
       type,
       category,
       images,
-      videoUrl: req.body.videoUrl || null,
+      videoUrl: type === 'video' ? videoUrl || null : null,
       targetUrl,
       buttonText,
       budget: {
@@ -252,37 +266,7 @@ router.post('/', [
   }
 });
 
-// Get user's advertisements
-router.get('/my-ads', [auth, authorize('user', 'admin')], async (req, res) => {
-  try {
-    const { page = 1, limit = 10, status } = req.query;
-    const userId = req.user.id;
-    const query = { advertiser: userId };
-    if (status) query.status = status;
-    
-    const ads = await Advertisement.find(query)
-      .sort({ createdAt: -1 })
-      .limit(limit * 1)
-      .skip((page - 1) * limit);
-      
-    const total = await Advertisement.countDocuments(query);
-    
-    res.json({
-      ads,
-      pagination: {
-        currentPage: page,
-        totalPages: Math.ceil(total / limit),
-        totalItems: total,
-        itemsPerPage: limit
-      }
-    });
-  } catch (error) {
-    console.error('Get user ads error:', error);
-    res.status(500).json({ message: 'Server error' });
-  }
-});
-
-// Update advertisement
+// Update advertisement route
 router.put('/:id', [
   auth,
   authorize('user', 'admin'),
@@ -329,7 +313,8 @@ router.put('/:id', [
       schedule,
       targeting,
       restrictions,
-      notes 
+      notes,
+      videoUrl
     } = req.body;
     
     // Update fields
@@ -339,6 +324,7 @@ router.put('/:id', [
     if (category) ad.category = category;
     if (targetUrl) ad.targetUrl = targetUrl;
     if (buttonText) ad.buttonText = buttonText;
+    if (videoUrl !== undefined && ad.type === 'video') ad.videoUrl = videoUrl;
     if (budget) {
       if (budget.total) ad.budget.total = parseFloat(budget.total);
       if (budget.daily) ad.budget.daily = parseFloat(budget.daily);
@@ -364,6 +350,18 @@ router.put('/:id', [
         }
       }));
       ad.images = [...ad.images, ...newImages];
+    }
+    
+    // If no files uploaded but imageUrl is provided in the body (for admin updated ads)
+    if (req.body.imageUrl && ad.images.length === 0) {
+      ad.images.push({
+        url: req.body.imageUrl,
+        altText: title || ad.title,
+        dimensions: {
+          width: 0,
+          height: 0
+        }
+      });
     }
     
     await ad.save();
