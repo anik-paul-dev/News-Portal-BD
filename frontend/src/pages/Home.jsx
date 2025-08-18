@@ -49,7 +49,6 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
         <Card.Body>
           <Card.Title>{ad.title}</Card.Title>
           <Card.Text>{ad.description}</Card.Text>
-          <Button variant="primary">Learn More</Button>
         </Card.Body>
       </Card>
     );
@@ -62,7 +61,7 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
         <Card.Body>
           <Card.Title>{ad.title}</Card.Title>
           <Card.Text>{ad.description}</Card.Text>
-          <Button variant="primary" size="sm">Learn More</Button>
+          {/* <Button variant="primary" size="sm">Learn More</Button> */}
         </Card.Body>
       </Card>
     );
@@ -88,7 +87,6 @@ const AdComponent = ({ ad, onImpression, onClick }) => {
         <Card.Body>
           <Card.Title>{ad.title}</Card.Title>
           <Card.Text>{ad.description}</Card.Text>
-          <Button variant="primary">Learn More</Button>
         </Card.Body>
       </Card>
     );

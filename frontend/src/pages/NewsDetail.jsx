@@ -1,7 +1,8 @@
-import React, { useState } from 'react'
+// pages/NewsDetail.jsx
+import React, { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from 'react-query'
-import { newsAPI, userAPI } from '../utils/api'
+import { newsAPI, userAPI, adAPI } from '../utils/api'
 import { useAuth } from '../context/AuthContext'
 import { toast } from 'react-hot-toast'
 import Container from 'react-bootstrap/Container'
@@ -14,13 +15,214 @@ import Form from 'react-bootstrap/Form'
 import Spinner from 'react-bootstrap/Spinner'
 import Image from 'react-bootstrap/Image'
 
+// Ad Component for displaying different ad types
+const AdComponent = ({ ad, onImpression, onClick }) => {
+  const impressionTracked = useRef(false);
+  const videoRef = useRef(null);
+  
+  useEffect(() => {
+    if (!impressionTracked.current && ad._id) {
+      onImpression(ad._id);
+      impressionTracked.current = true;
+    }
+  }, [ad._id, onImpression]);
+
+  const handleClick = () => {
+    onClick(ad._id);
+    window.open(ad.targetUrl, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleVideoClick = (e) => {
+    e.stopPropagation();
+    if (videoRef.current) {
+      if (videoRef.current.paused) {
+        videoRef.current.play();
+      } else {
+        videoRef.current.pause();
+      }
+    }
+  };
+
+  // Render based on ad type
+  if (ad.type === 'banner') {
+    return (
+      <Card className="mb-3 ad-banner" onClick={handleClick}>
+        {ad.images && ad.images.length > 0 && (
+          <Card.Img variant="top" src={ad.images[0].url} alt={ad.title} />
+        )}
+        <Card.Body>
+          <Card.Title>{ad.title}</Card.Title>
+          <Card.Text>{ad.description}</Card.Text>
+        </Card.Body>
+      </Card>
+    );
+  } else if (ad.type === 'sidebar') {
+    return (
+      <Card className="mb-3 ad-sidebar" onClick={handleClick}>
+        {ad.images && ad.images.length > 0 && (
+          <Card.Img variant="top" src={ad.images[0].url} alt={ad.title} />
+        )}
+        <Card.Body>
+          <Card.Title>{ad.title}</Card.Title>
+          <Card.Text>{ad.description}</Card.Text>
+        </Card.Body>
+      </Card>
+    );
+  } else if (ad.type === 'video') {
+    return (
+      <Card className="mb-3 ad-video" onClick={handleClick}>
+        <div className="video-container" onClick={handleVideoClick}>
+          {ad.videoUrl ? (
+            <video 
+              ref={videoRef}
+              src={ad.videoUrl}
+              controls
+              className="w-100"
+              style={{ maxHeight: '200px' }}
+              poster={ad.images && ad.images.length > 0 ? ad.images[0].url : undefined}
+            />
+          ) : (
+            <div className="video-placeholder bg-secondary d-flex align-items-center justify-content-center" style={{ height: '200px' }}>
+              <span className="text-white">No video available</span>
+            </div>
+          )}
+        </div>
+        <Card.Body>
+          <Card.Title>{ad.title}</Card.Title>
+          <Card.Text>{ad.description}</Card.Text>
+        </Card.Body>
+      </Card>
+    );
+  } else if (ad.type === 'popup') {
+    // Popup ads are handled separately
+    return null;
+  }
+  return null;
+};
+
 const NewsDetail = () => {
   const { id } = useParams()
   const navigate = useNavigate()
   const { isAuthenticated, user } = useAuth()
   const queryClient = useQueryClient()
   const [comment, setComment] = useState('')
+  
+  // Ad tracking functions
+  const trackAdImpression = async (adId) => {
+    try {
+      await adAPI.trackImpression(adId);
+    } catch (error) {
+      console.error('Failed to track ad impression:', error);
+    }
+  };
+  
+  const trackAdClick = async (adId) => {
+    try {
+      await adAPI.trackClick(adId);
+    } catch (error) {
+      console.error('Failed to track ad click:', error);
+    }
+  };
 
+  // Fetch ads by type
+  const { data: bannerAds } = useQuery(
+    ['news-detail-banner-ads', id],
+    () => adAPI.getAds({ type: 'banner', status: 'active', limit: 2 }),
+    {
+      onSuccess: (data) => {
+        console.log('News detail banner ads:', data);
+      },
+      onError: (error) => {
+        console.error('Failed to load news detail banner ads:', error);
+      }
+    }
+  );
+  
+  const { data: sidebarAds } = useQuery(
+    ['news-detail-sidebar-ads', id],
+    () => adAPI.getAds({ type: 'sidebar', status: 'active', limit: 2 }),
+    {
+      onSuccess: (data) => {
+        console.log('News detail sidebar ads:', data);
+      },
+      onError: (error) => {
+        console.error('Failed to load news detail sidebar ads:', error);
+      }
+    }
+  );
+  
+  const { data: videoAds } = useQuery(
+    ['news-detail-video-ads', id],
+    () => adAPI.getAds({ type: 'video', status: 'active', limit: 1 }),
+    {
+      onSuccess: (data) => {
+        console.log('News detail video ads:', data);
+      },
+      onError: (error) => {
+        console.error('Failed to load news detail video ads:', error);
+      }
+    }
+  );
+  
+  const { data: popupAds } = useQuery(
+    ['news-detail-popup-ads', id],
+    () => adAPI.getAds({ type: 'popup', status: 'active', limit: 1 }),
+    {
+      onSuccess: (data) => {
+        console.log('News detail popup ads:', data);
+        // Show popup ad if available
+        if (data?.data?.ads?.length > 0) {
+          const ad = data.data.ads[0];
+          // Track impression for popup
+          trackAdImpression(ad._id);
+          
+          // Create centered popup
+          const width = 600;
+          const height = 500;
+          const left = (window.innerWidth - width) / 2;
+          const top = (window.innerHeight - height) / 2;
+          
+          const popup = window.open('', '_blank', `width=${width},height=${height},left=${left},top=${top}`);
+          if (popup) {
+            popup.document.write(`
+              <html>
+                <head>
+                  <title>Advertisement</title>
+                  <style>
+                    body { margin: 0; padding: 20px; font-family: Arial, sans-serif; text-align: center; }
+                    .popup-container { max-width: 100%; margin: 0 auto; }
+                    img { max-width: 100%; height: auto; max-height: 400px; }
+                    .close-btn { margin-top: 20px; padding: 8px 16px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; }
+                  </style>
+                </head>
+                <body>
+                  <div class="popup-container">
+                    ${ad.videoUrl ? 
+                      `<video src="${ad.videoUrl}" controls style="max-width: 100%; max-height: 400px;"></video>` :
+                      ad.images && ad.images.length > 0 ? 
+                      `<img src="${ad.images[0].url}" alt="${ad.title}">` : 
+                      `<h2>${ad.title}</h2>`
+                    }
+                    <p>${ad.description}</p>
+                    <button class="close-btn" onclick="window.close()">Close</button>
+                  </div>
+                </body>
+              </html>
+            `);
+            
+            // Track click when popup is closed
+            popup.onbeforeunload = () => {
+              trackAdClick(ad._id);
+            };
+          }
+        }
+      },
+      onError: (error) => {
+        console.error('Failed to load news detail popup ads:', error);
+      }
+    }
+  );
+  
   const { data: newsData, isLoading, error } = useQuery(
     ['news', id],
     () => newsAPI.getNewsById(id),
@@ -28,7 +230,7 @@ const NewsDetail = () => {
       enabled: !!id,
     }
   )
-
+  
   const likeMutation = useMutation(
     (newsId) => newsAPI.likeNews(newsId),
     {
@@ -41,7 +243,7 @@ const NewsDetail = () => {
       }
     }
   )
-
+  
   const saveMutation = useMutation(
     (articleId) => userAPI.saveArticle(articleId),
     {
@@ -54,7 +256,7 @@ const NewsDetail = () => {
       }
     }
   )
-
+  
   const commentMutation = useMutation(
     ({ newsId, commentData }) => newsAPI.addComment(newsId, commentData),
     {
@@ -68,7 +270,7 @@ const NewsDetail = () => {
       }
     }
   )
-
+  
   const handleLike = () => {
     if (!isAuthenticated) {
       toast.error('Please login to like news')
@@ -76,7 +278,7 @@ const NewsDetail = () => {
     }
     likeMutation.mutate(id)
   }
-
+  
   const handleSave = () => {
     if (!isAuthenticated) {
       toast.error('Please login to save articles')
@@ -84,7 +286,7 @@ const NewsDetail = () => {
     }
     saveMutation.mutate(id)
   }
-
+  
   const handleComment = (e) => {
     e.preventDefault()
     if (!isAuthenticated) {
@@ -92,13 +294,12 @@ const NewsDetail = () => {
       return
     }
     if (!comment.trim()) return
-
     commentMutation.mutate({
       newsId: id,
       commentData: { content: comment }
     })
   }
-
+  
   const formatDate = (dateString) => {
     const date = new Date(dateString)
     return date.toLocaleDateString('en-US', {
@@ -109,7 +310,7 @@ const NewsDetail = () => {
       minute: '2-digit'
     })
   }
-
+  
   const getCategoryBadgeClass = (category) => {
     const categoryClasses = {
       sports: 'category-sports',
@@ -125,7 +326,7 @@ const NewsDetail = () => {
     }
     return categoryClasses[category] || 'category-sports'
   }
-
+  
   if (isLoading) {
     return (
       <div className="loading-container">
@@ -135,7 +336,7 @@ const NewsDetail = () => {
       </div>
     )
   }
-
+  
   if (error) {
     return (
       <Container className="mt-5">
@@ -146,9 +347,8 @@ const NewsDetail = () => {
       </Container>
     )
   }
-
+  
   const news = newsData?.data
-
   if (!news) {
     return (
       <Container className="mt-5">
@@ -159,7 +359,7 @@ const NewsDetail = () => {
       </Container>
     )
   }
-
+  
   return (
     <>
       {/* News Detail Header */}
@@ -205,7 +405,7 @@ const NewsDetail = () => {
           </div>
         </Container>
       </div>
-
+      
       <Container>
         <Row>
           <Col lg={8}>
@@ -227,7 +427,7 @@ const NewsDetail = () => {
                     <p key={index}>{paragraph}</p>
                   ))}
                 </div>
-
+                
                 {/* Action Buttons */}
                 <div className="d-flex gap-2 mt-4">
                   <Button
@@ -253,7 +453,7 @@ const NewsDetail = () => {
                     Share
                   </Button>
                 </div>
-
+                
                 {/* Tags */}
                 {news.tags && news.tags.length > 0 && (
                   <div className="mt-4">
@@ -269,7 +469,7 @@ const NewsDetail = () => {
                 )}
               </Card.Body>
             </Card>
-
+            
             {/* Comments Section */}
             <Card className="comments-section">
               <Card.Body>
@@ -297,7 +497,7 @@ const NewsDetail = () => {
                     </Button>
                   </Form>
                 )}
-
+                
                 {/* Comments List */}
                 <div className="comments-list">
                   {news.comments?.map((comment) => (
@@ -334,8 +534,41 @@ const NewsDetail = () => {
                 </div>
               </Card.Body>
             </Card>
+            
+            {/* Banner Ads Section - Moved below comments */}
+            {bannerAds?.data?.ads && bannerAds.data.ads.length > 0 && (
+              <div className="mb-4">
+                <h4 className="mb-3">Sponsored Content</h4>
+                <Row>
+                  {bannerAds.data.ads.map((ad) => (
+                    <Col md={6} key={ad._id}>
+                      <AdComponent 
+                        ad={ad} 
+                        onImpression={trackAdImpression}
+                        onClick={trackAdClick}
+                      />
+                    </Col>
+                  ))}
+                </Row>
+              </div>
+            )}
+            
+            {/* Video Ads Section - Moved below comments */}
+            {videoAds?.data?.ads && videoAds.data.ads.length > 0 && (
+              <div className="mb-4">
+                <h4 className="mb-3">Sponsored Video</h4>
+                {videoAds.data.ads.map((ad) => (
+                  <AdComponent 
+                    key={ad._id}
+                    ad={ad} 
+                    onImpression={trackAdImpression}
+                    onClick={trackAdClick}
+                  />
+                ))}
+              </div>
+            )}
           </Col>
-
+          
           <Col lg={4}>
             {/* Author Info */}
             <Card className="mb-4">
@@ -365,7 +598,7 @@ const NewsDetail = () => {
                 )}
               </Card.Body>
             </Card>
-
+            
             {/* Related Articles */}
             <Card className="mb-4">
               <Card.Body>
@@ -374,15 +607,23 @@ const NewsDetail = () => {
                 <p className="text-muted small">Related articles will appear here.</p>
               </Card.Body>
             </Card>
-
-            {/* Advertisement */}
-            <Card className="advertisement">
-              <Card.Body>
-                <Card.Title>Advertisement</Card.Title>
-                <p className="text-muted small">Your ad could be here!</p>
-                <Button variant="outline-primary" size="sm">Learn More</Button>
-              </Card.Body>
-            </Card>
+            
+            {/* Sidebar Ads Section - Moved below author info and related articles */}
+            {sidebarAds?.data?.ads && sidebarAds.data.ads.length > 0 && (
+              <Card className="mb-4">
+                <Card.Body>
+                  <Card.Title className="mb-3">Sponsored Content</Card.Title>
+                  {sidebarAds.data.ads.map((ad) => (
+                    <AdComponent 
+                      key={ad._id}
+                      ad={ad} 
+                      onImpression={trackAdImpression}
+                      onClick={trackAdClick}
+                    />
+                  ))}
+                </Card.Body>
+              </Card>
+            )}
           </Col>
         </Row>
       </Container>
